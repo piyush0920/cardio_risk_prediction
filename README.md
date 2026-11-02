@@ -1,137 +1,172 @@
-# Cardio Risk Prediction
+# Cardiovascular Risk Prediction
 
-## Overview
+A binary-classification project exploring whether demographic, lifestyle, and clinical measurements can help distinguish records labelled with and without cardiovascular disease. The workflow covers data cleaning, exploratory analysis, feature engineering, threshold selection, and comparison of linear SVM and Decision Tree models.
 
-Cardiovascular disease is one of the leading causes of mortality worldwide. Early identification of high-risk patients can help healthcare providers take preventive measures and improve patient outcomes.
+> **Important:** This is an educational machine-learning project based on a historical dataset. It is not a medical device, diagnostic tool, or substitute for professional clinical assessment.
 
-This project develops a machine learning pipeline to predict whether a patient is at risk of cardiovascular disease using demographic, lifestyle, and clinical measurements.
+## Project objective
 
----
+Build and compare classification models for the target variable `cardio`:
 
-## Business Objective
+- `0` — no cardiovascular disease recorded in the dataset.
+- `1` — cardiovascular disease recorded in the dataset.
 
-The goal is to build a predictive model that can assist healthcare professionals in identifying patients who may be at increased risk of cardiovascular disease.
-
-The model prioritizes early detection while maintaining reasonable predictive performance.
-
----
+The analysis pays attention to both overall classification performance and the precision/recall trade-off, since false negatives and false positives have different implications in a health-related classification task.
 
 ## Dataset
 
-The dataset contains approximately 70,000 patient records with the following information:
+The repository contains `health_data.csv`, a dataset with approximately 70,000 original records.
 
-### Numerical Features
-- Age
-- Height
-- Weight
-- Systolic Blood Pressure (ap_hi)
-- Diastolic Blood Pressure (ap_lo)
+| Feature | Description |
+|---|---|
+| `age` | Age, initially recorded in days |
+| `height` | Height, initially recorded in centimetres |
+| `weight` | Weight |
+| `ap_hi` | Systolic blood pressure |
+| `ap_lo` | Diastolic blood pressure |
+| `gender` | Gender category |
+| `cholesterol` | Cholesterol category |
+| `gluc` | Glucose category |
+| `smoke` | Smoking indicator |
+| `alco` | Alcohol-consumption indicator |
+| `active` | Physical-activity indicator |
+| `cardio` | Binary target |
 
-### Categorical Features
-- Gender
-- Cholesterol Level
-- Glucose Level
-- Smoking Status
-- Alcohol Consumption
-- Physical Activity
+The notebook removes the `Unnamed: 0` and `id` identifier columns before modelling.
 
-### Target Variable
-- cardio
-  - 0 = No Cardiovascular Disease
-  - 1 = Cardiovascular Disease
+**Dataset attribution:** The repository currently does not identify the original dataset publisher or licence. Confirm and add the source citation and permitted-use terms before redistributing the data outside this repository.
 
----
+## Workflow
 
-## Project Workflow
+### 1. Data cleaning
 
-### 1. Data Cleaning
+- Remove the index and unique identifier columns.
+- Filter systolic and diastolic blood pressure values to the range greater than 30 and less than 300, as implemented in the notebook.
+- Convert age from days to years using 365.25 days per year.
+- Convert height from centimetres to metres.
+- Convert categorical fields and the target to categorical data types.
 
-- Removed irrelevant ID columns
-- Filtered unrealistic blood pressure values
-- Converted age from days to years
-- Converted height from centimeters to meters
-- Corrected data types for categorical variables
+### 2. Exploratory data analysis
 
-### 2. Exploratory Data Analysis (EDA)
+The notebook uses univariate, bivariate, and correlation analysis to examine:
 
-Performed:
+- Numerical distributions for age, height, weight, and blood pressure.
+- Category frequencies for gender, cholesterol, glucose, smoking, alcohol consumption, physical activity, and the target.
+- Class balance of the target variable.
+- Correlations among numerical features.
+- Differences in feature distributions across the target classes.
 
-- Univariate analysis
-- Bivariate analysis
-- Correlation analysis
-- Class balance assessment
-- Target likelihood analysis
+The notebook's exploratory discussion identifies age, cholesterol, blood pressure, and physical activity as useful dimensions for further investigation. These are observed dataset associations, not evidence of causality.
 
-### Key Findings
+### 3. Feature engineering and preprocessing
 
-- Dataset is nearly balanced
-- Age is strongly associated with cardiovascular disease
-- Elevated cholesterol significantly increases risk
-- Higher blood pressure is associated with positive cases
-- Physical inactivity shows increased disease prevalence
+- Create BMI using `weight / height²`, with height expressed in metres.
+- Remove height and weight after BMI creation to reduce redundancy from features used to construct BMI.
+- Combine cholesterol and glucose categories into lower/higher indicator groups, as implemented in the notebook.
+- One-hot encode the categorical predictors.
+- Apply MinMax scaling to age, systolic pressure, diastolic pressure, and BMI. The scaler is fitted on the training data and then applied to the test data.
 
----
+### 4. Train/test split
 
-### 3. Feature Engineering
+The notebook uses a 70:30 random split with `random_state=1`.
 
-#### BMI Creation
+| Partition | Records |
+|---|---:|
+| Training | 48,142 |
+| Test | 20,633 |
+| Total after cleaning | 68,775 |
 
-BMI was calculated using:
+### 5. Models and threshold selection
 
-BMI = Weight / Height²
+The notebook compares three candidates:
 
-#### Feature Reduction
+1. **Linear Support Vector Classifier (SVC):** uses probability estimates and a 0.44 decision threshold in the final comparison.
+2. **Baseline Decision Tree:** evaluated with a 0.50 threshold.
+3. **Tuned Decision Tree:** uses five-fold GridSearchCV with ROC-AUC scoring and a 0.50 threshold.
 
-- Dropped Height and Weight after creating BMI
-- Reduced redundancy and multicollinearity
-
-#### Encoding
-
-Applied one-hot encoding to categorical variables.
-
-#### Scaling
-
-Applied MinMaxScaler to numerical features.
-
----
-
-## Models Evaluated
-
-### 1. Linear Support Vector Machine (SVM)
-
-Why?
-
-- Effective for binary classification
-- Performs well on scaled datasets
-- Strong baseline model
-
-### 2. Decision Tree Classifier
-
-Why?
-
-- Highly interpretable
-- Captures non-linear relationships
-- Useful for healthcare decision support
-
----
-
-## Hyperparameter Tuning
-
-Decision Tree parameters optimized using GridSearchCV with 5-fold cross-validation.
-
-### Parameters Tuned
-
-- max_depth
-- min_samples_split
-- min_samples_leaf
-- max_features
-
-### Best Parameters
+The tuned Decision Tree search selected:
 
 ```python
 {
-    'max_depth': 7,
-    'max_features': None,
-    'min_samples_leaf': 8,
-    'min_samples_split': 2
+    "max_depth": 7,
+    "max_features": None,
+    "min_samples_leaf": 8,
+    "min_samples_split": 2
 }
+```
+
+## Test-set results
+
+The following figures are taken from the final model comparison table saved in the notebook.
+
+| Model | Threshold | Accuracy | Precision | Recall |
+|---|---:|---:|---:|---:|
+| Linear SVM | 0.44 | 72.53% | 71.81% | **72.92%** |
+| Decision Tree — baseline | 0.50 | 62.81% | 62.05% | 63.27% |
+| Decision Tree — tuned | 0.50 | **72.70%** | **73.60%** | 69.58% |
+
+### Interpretation
+
+- The tuned Decision Tree has the highest test accuracy and precision among the three final candidates.
+- The Linear SVM has the highest test recall, identifying a larger share of positive-class examples at its selected threshold.
+- The baseline Decision Tree shows a substantial train/test performance gap, suggesting overfitting before tuning.
+- The tuned tree narrows that gap and performs similarly to the SVM on overall accuracy, but with a different precision/recall balance.
+
+The preferred model depends on the relative cost of false negatives and false positives. These results should not be used to set a clinical threshold: the split is a single random hold-out, and further external validation and calibration would be required for any real-world health application.
+
+## Technology stack
+
+| Area | Tools |
+|---|---|
+| Programming | Python |
+| Data analysis | pandas, NumPy |
+| Visualization | Matplotlib, Seaborn |
+| Machine learning | scikit-learn |
+| Models | Linear SVC, Decision Tree |
+| Evaluation | Accuracy, precision, recall, confusion matrix, ROC analysis |
+| Notebook | Jupyter |
+
+## Repository structure
+
+```text
+.
+├── CardioRisk_Prediction.ipynb
+├── health_data.csv
+└── README.md
+```
+
+## How to run
+
+Clone the repository:
+
+```bash
+git clone https://github.com/piyush0920/cardio_risk_prediction.git
+cd cardio_risk_prediction
+```
+
+Install the notebook dependencies:
+
+```bash
+pip install pandas numpy matplotlib seaborn scikit-learn jupyter
+```
+
+Launch the notebook:
+
+```bash
+jupyter notebook CardioRisk_Prediction.ipynb
+```
+
+Keep `health_data.csv` in the repository root so the notebook's relative data path resolves correctly. Run the notebook cells in order.
+
+## Limitations and responsible use
+
+- The work uses one random 70:30 train/test split; results may vary with a different split.
+- The notebook does not demonstrate external validation on a separate population or prospective data.
+- The decision thresholds were selected within this project workflow and are not clinically validated.
+- Model performance is moderate and should not be interpreted as individual medical risk.
+- The source and licence for `health_data.csv` should be added to the repository documentation.
+
+## Author
+
+**Piyush Sharma**  
+[GitHub](https://github.com/piyush0920) · [Portfolio](https://piyush0920.github.io/) · [LinkedIn](https://linkedin.com/in/piyush-sharma-6591171ba)
